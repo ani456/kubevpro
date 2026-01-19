@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vprodb
+  labels:
+    app: vprodb
+spec: 
+  replicas: 1
+  selector: 
+    matchLabels: 
+      app: vprodb
+  template: 
+    metadata:
+      labels:
+        app: vprodb
+    spec: 
+      containers: 
+       - name: vprodb
+         image: aniket071/vprofiledb
+         volumeMounts: 
+             - name: vpro-db-data
+               mountPath: /var/lib/mysql
+         ports:
+          - name: vprodb-port
+            containerPort: 3306
+            
+         env:
+          - name: MYSQL_ROOT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secret
+                key: db-pass
+            
+      volumes: 
+          - name: vpro-db-data
+            persistentVolumeClaim:
+            claimName: db-pv-claim
+##this containerer will remove lost+found directory from mysql data directory i.e from ebs volume before mysql server starts
+#as it creates issues with mysql server startup     
+      initContainers:     
+       - name: busybox
+         image: busybox:latest
+         command: ["rm", "-rf", "/var/lib/mysql/lost+found"]
+         volumeMounts:
+           - name: vpro-db-data
+             mountPath: /var/lib/mysql
